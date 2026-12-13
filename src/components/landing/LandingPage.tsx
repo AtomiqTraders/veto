@@ -37,10 +37,10 @@ const HERO_QUICK = [
 const SUITE_CARDS = [
   {
     href: "/app",
-    tag: "Core Audit + Tape",
-    title: "Token Safety & Live DEX Tape",
-    desc: "Search by ticker or mint for instant SAFE / CAUTION / HIGH RISK verdicts, non-LP whale concentration, $1K swap impact, 10s auto-refreshing whale tape, and in-app trader bag inspection.",
-    pills: ["Ticker Search", "Auto-Refresh Tape", "Cloud Watchlist"],
+    tag: "Core Audit + Clusters",
+    title: "Token Safety & Holder Cluster Check",
+    desc: "Search by ticker or mint for instant SAFE / CAUTION / HIGH RISK verdicts, Dev Wallet holding %, shared funding-cluster detection, non-LP whale concentration, $1K swap impact, and 10s live DEX tape.",
+    pills: ["Dev & Cluster Check", "Auto-Refresh Tape", "Cloud Watchlist"],
     icon: ShieldCheck,
     accent: "bg-emerald-500/12 text-emerald-700",
   },
@@ -73,30 +73,39 @@ const SUITE_CARDS = [
   },
   {
     href: "/launch",
-    tag: "Creator Studio + Discord",
+    tag: "Creator Studio + Alerts",
     title: "Veto Safe Launch",
-    desc: "Sign in with Discord to mint fixed-supply SPL tokens with Mint Authority revoked, Freeze Authority disabled, immutable Metaplex metadata, gallery logo uploads, and cross-device launch tracking.",
-    pills: ["Discord Login", "Immutable Metadata", "Supabase Sync"],
+    desc: "Deploy fixed-supply SPL tokens on Mainnet or Devnet with Mint Authority revoked, Freeze Authority disabled, immutable Metaplex metadata, and instant Discord Launch Radar alerts.",
+    pills: ["Mainnet & Devnet", "Immutable Metadata", "Live Discord Alerts"],
     icon: Rocket,
     accent: "bg-[#6B5CE7]/15 text-[#4C3DC9]",
+  },
+  {
+    href: "/coins",
+    tag: "Registry + Embeds",
+    title: "Tracked Coins & Verified Badges",
+    desc: "Browse every Veto Safe Launch with downloadable safety certificates, live light/dark SVG Verified Badges for project websites & READMEs, and creator-only LP & social management.",
+    pills: ["SVG Badges", "Certificates", "Creator Tools"],
+    icon: CheckCircle2,
+    accent: "bg-sky-500/12 text-sky-700",
   },
 ];
 
 const DATA_PILLARS = [
   {
     icon: Activity,
-    title: "10+ Live CoinGecko Onchain Endpoints",
-    body: "Pools, Megafilter, Top Holders, Hourly OHLCV, Live Trades, Multi-Token Pricing, Search, and Solana Wallet PnL—fetched live with zero fabricated stats.",
+    title: "On-Chain Cluster Audit + Live DEX Data",
+    body: "Direct Solana RPC deployer & funding-cluster tracing paired with live CoinGecko Onchain pools, Megafilter, top holders, OHLCV, trades, and Solana Wallet PnL.",
   },
   {
     icon: Zap,
-    title: "Atomic Safe Launch + Solana Blinks",
-    body: "Builds atomic SPL + Metaplex metadata transactions with Mint Authority revoked and Freeze Authority disabled, plus live GET/POST Solana Actions & Blinks.",
+    title: "Atomic Safe Launch, Badges & Blinks",
+    body: "Builds atomic SPL + Metaplex metadata transactions with revoked authorities, live embeddable SVG trust badges, and GET/POST Solana Actions & Blinks.",
   },
   {
     icon: Database,
-    title: "Discord Auth + Supabase Cross-Device Sync",
-    body: "Authenticate via Discord OAuth2 with signed HTTP-only cookies to sync your launched coins, saved watchlist tokens, and tracked wallets across devices.",
+    title: "Discord Auth, Sync & Launch Webhooks",
+    body: "Sign in with Discord to sync watchlists and creator profiles via Supabase, while new Safe Launches broadcast automatically to the Veto Discord Launch Radar.",
   },
 ];
 
