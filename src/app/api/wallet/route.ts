@@ -16,17 +16,41 @@ const KNOWN_STABLECOINS = new Set([
 
 type RpcResponse<T> = { result?: T; error?: { message?: string } };
 
+const RPC_URLS = Array.from(new Set([
+  process.env.HELIUS_RPC_URL,
+  process.env.SOLANA_RPC_URL,
+  "https://solana-rpc.publicnode.com",
+  "https://rpc.magicblock.app/mainnet",
+  "https://api.mainnet-beta.solana.com",
+].filter((u): u is string => Boolean(u && u.trim()))));
+
 async function rpc<T>(method: string, params: unknown[]): Promise<T> {
-  const res = await fetch(RPC_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`Solana RPC HTTP ${res.status}`);
-  const json = (await res.json()) as RpcResponse<T>;
-  if (json.error) throw new Error(json.error.message || "Solana RPC error");
-  return json.result as T;
+  let lastErr = "Solana RPC error";
+  for (const url of RPC_URLS) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 9000);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        cache: "no-store",
+        signal: ctrl.signal,
+      });
+      if (!res.ok) { lastErr = `Solana RPC HTTP ${res.status}`; continue; }
+      const json = (await res.json()) as RpcResponse<T>;
+      if (json.error) { lastErr = json.error.message || lastErr; continue; }
+      return json.result as T;
+    } catch (e) {
+      lastErr = e instanceof Error ? e.message : "RPC timeout";
+    } finally {
+      clearTimeout(t);
+    }
+  }
+  if (/timed?\s*out|abort|too many/i.test(lastErr)) {
+    throw new Error("RPC timed out — this address may be a massive DEX/program vault with thousands of token accounts. Try a standard trader wallet.");
+  }
+  throw new Error(lastErr);
 }
 
 type CgTokenAttr = {
