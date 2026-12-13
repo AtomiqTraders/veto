@@ -1,6 +1,6 @@
 # Veto — Solana Token Safety, Safe Launch & Creator Hub
 
-Veto (`mintcheck-solana`) is a mobile-first Next.js App Router web application for auditing Solana tokens pre-swap, tracking fresh DEX launches, inspecting wallet risk and PnL, publishing Solana Blinks/Actions, and launching fixed-supply SPL tokens with enforced anti-rug guarantees.
+Veto is a mobile-first Next.js App Router web application for auditing Solana tokens pre-swap, tracking fresh DEX launches, inspecting wallet risk and PnL, publishing Solana Blinks/Actions, and launching fixed-supply SPL tokens with enforced anti-rug guarantees.
 
 ## Routes & API Endpoints
 
