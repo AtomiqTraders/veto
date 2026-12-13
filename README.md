@@ -4,6 +4,7 @@ Mobile-first Solana token risk scanner, live DEX rug radar, Safe Launch studio, 
 
 - **Live App:** https://veto-solana.vercel.app
 - **Repository:** https://github.com/AtomiqTraders/veto
+- **Demo Video:** https://x.com/sanskarbuilds/status/2132170700219944971
 - **License:** MIT
 
 ## Core Features
