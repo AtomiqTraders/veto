@@ -16,16 +16,25 @@ const PROGRAM_AUTHORITIES = new Set([
   "TSLvdd1pWpHVjahSpsvCXUbgwsL3JAcvokwaKt1eokM", // Pump.fun mint authority
 ]);
 
-async function rpcCall(method: string, params: unknown[]) {
-  const res = await fetch(RPC_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    cache: "no-store",
-  });
-  if (!res.ok) return null;
-  const json = (await res.json()) as { result?: unknown };
-  return json.result ?? null;
+async function rpcCall(method: string, params: unknown[], timeoutMs = 4500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(RPC_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { result?: unknown };
+    return json.result ?? null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function fetchCgJson(path: string) {
@@ -342,13 +351,41 @@ export async function GET(req: NextRequest) {
     deployerAddr = validCreator;
     deployerSource = "Metaplex Creator";
   } else if (
-    parsedMeta?.updateAuthority &&
+      parsedMeta?.updateAuthority &&
     !PROGRAM_AUTHORITIES.has(parsedMeta.updateAuthority)
   ) {
     deployerAddr = parsedMeta.updateAuthority;
     deployerSource = "Update Authority";
   } else {
-    // Only inspect creation tx if mint has < 100 signatures so we never misattribute old tokens
+    // Check Token-2022 embedded tokenMetadata extension if no Metaplex PDA
+      const mintAccParsed = (await rpcCall("getAccountInfo", [
+        mint,
+        { encoding: "jsonParsed" },
+      ])) as {
+        value?: {
+          data?: {
+            parsed?: {
+              info?: {
+                extensions?: Array<{
+                  extension?: string;
+                  state?: { updateAuthority?: string };
+                }>;
+              };
+            };
+          };
+        };
+      } | null;
+      const t22Meta = mintAccParsed?.value?.data?.parsed?.info?.extensions?.find(
+        (e) => e.extension === "tokenMetadata"
+      );
+      const t22Auth = t22Meta?.state?.updateAuthority;
+      if (t22Auth && isValidSolanaAddress(t22Auth) && !PROGRAM_AUTHORITIES.has(t22Auth)) {
+        deployerAddr = t22Auth;
+        deployerSource = "Token-2022 Authority";
+      }
+
+      if (!deployerAddr) {
+      // Only inspect creation tx if mint has < 100 signatures so we never misattribute old tokens
     const sigs = (await rpcCall("getSignaturesForAddress", [
       mint,
       { limit: 100 },
@@ -374,6 +411,7 @@ export async function GET(req: NextRequest) {
       }
     }
   }
+      }
 
   const totalSupply =
     (supplyRaw as { value?: { uiAmount?: number | null } } | null)?.value
@@ -397,7 +435,7 @@ export async function GET(req: NextRequest) {
         { encoding: "jsonParsed" },
       ]),
       rpcCall("getBalance", [deployerAddr]),
-      fetchWalletPnl(deployerAddr, false),
+      Promise.race([fetchWalletPnl(deployerAddr, false), new Promise<null>((r) => setTimeout(() => r(null), 3500))]),
     ]);
 
     const accounts =

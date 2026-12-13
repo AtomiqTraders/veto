@@ -83,12 +83,14 @@ export default function VetoScanner({ initialMint }: { initialMint?: string }) {
         setReport(null);
         setError(data.error || "Could not inspect that Solana mint.");
       } else {
+        setError(null);
         setReport(data as MintCheckReport);
         if (typeof window !== "undefined") {
           window.history.replaceState({}, "", `/check/${encodeURIComponent(clean)}`);
         }
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setError("Network error contacting Veto API.");
     } finally {
       setLoading(false);

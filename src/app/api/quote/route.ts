@@ -152,10 +152,16 @@ async function fetchJupiterOrder(inputMint: string, outputMint: string, amount: 
   const headers: Record<string, string> = { Accept: "application/json" };
   if (jupKey) headers["x-api-key"] = jupKey;
 
-  const urls = [
-    `https://api.jup.ag/swap/v2/order?inputMint=${encodeURIComponent(inputMint)}&outputMint=${encodeURIComponent(outputMint)}&amount=${amount}`,
-    `https://api.jup.ag/swap/v1/quote?inputMint=${encodeURIComponent(inputMint)}&outputMint=${encodeURIComponent(outputMint)}&amount=${amount}&slippageBps=100`,
-  ];
+  const urls = jupKey
+    ? [
+        `https://api.jup.ag/swap/v2/order?inputMint=${encodeURIComponent(inputMint)}&outputMint=${encodeURIComponent(outputMint)}&amount=${amount}`,
+        `https://api.jup.ag/swap/v1/quote?inputMint=${encodeURIComponent(inputMint)}&outputMint=${encodeURIComponent(outputMint)}&amount=${amount}&slippageBps=100`,
+        `https://lite-api.jup.ag/swap/v1/quote?inputMint=${encodeURIComponent(inputMint)}&outputMint=${encodeURIComponent(outputMint)}&amount=${amount}&slippageBps=100`,
+      ]
+    : [
+        `https://lite-api.jup.ag/swap/v1/quote?inputMint=${encodeURIComponent(inputMint)}&outputMint=${encodeURIComponent(outputMint)}&amount=${amount}&slippageBps=100`,
+        `https://api.jup.ag/swap/v2/order?inputMint=${encodeURIComponent(inputMint)}&outputMint=${encodeURIComponent(outputMint)}&amount=${amount}`,
+      ];
 
   let lastErr = "No live Jupiter route available for this token.";
   for (const url of urls) {
