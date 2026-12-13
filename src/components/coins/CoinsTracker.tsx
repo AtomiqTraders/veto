@@ -286,7 +286,7 @@ export default function CoinsTracker() {
                 sig: coin.signature,
                 ...(coin.imageUrl ? { image: coin.imageUrl } : {}),
               });
-              const certUrl = `/api/launch/cert?${certParams.toString()}&download=1`;
+              const certUrl = `/api/launch/cert?${certParams.toString()}&v=veto&download=1`;
               const isEditing = editingMint === coin.mintAddress;
 
               return (

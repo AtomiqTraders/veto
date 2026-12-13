@@ -763,7 +763,7 @@ export default function SafeLaunchStudio({
                 sig: String(result.signature || ""),
                 ...(imageUrl ? { image: imageUrl } : {}),
               });
-              const certUrl = `/api/launch/cert?${certParams.toString()}`;
+              const certUrl = `/api/launch/cert?${certParams.toString()}&v=veto`;
               return (
                 <div className="mb-3 space-y-2.5">
                   <div className="overflow-hidden rounded-2xl border border-black/10 bg-[#141416] shadow-sm">

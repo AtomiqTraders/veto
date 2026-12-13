@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
     symbol.toLowerCase().replace(/[^a-z0-9_-]/g, "") || "token";
 
   const headers: Record<string, string> = {
-    "Cache-Control": "public, max-age=60, s-maxage=60",
+    "Cache-Control": "no-store, no-cache, must-revalidate",
   };
   if (isDownload) {
     headers["Content-Disposition"] =
