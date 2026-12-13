@@ -545,6 +545,21 @@ export default function SafeLaunchStudio({
         supply: supply.replace(/[,_\s]/g, ""),
       };
       setResult(launched);
+      // Persist launch to Supabase (/coins) & trigger Discord Launch Radar webhook
+      fetch("/api/launches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mintAddress: launched.mintAddress,
+          name: launched.name,
+          symbol: launched.symbol,
+          supply: launched.supply,
+          network: launched.network,
+          signature: launched.signature,
+          metadataUri: launched.metadataUri ?? null,
+          imageUrl: prepJson.imageUrl ?? null,
+        }),
+      }).catch((e) => console.error("Failed to save launch:", e));
       onLaunchSuccess?.({
         mintAddress: launched.mintAddress,
         name: launched.name,
