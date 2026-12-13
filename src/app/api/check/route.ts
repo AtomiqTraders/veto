@@ -12,6 +12,7 @@ type LaunchMetaRow = {
   symbol: string;
   network: string;
   image_url: string | null;
+  metadata_uri?: string | null;
   description: string | null;
   website: string | null;
   twitter: string | null;
@@ -89,7 +90,7 @@ export async function GET(req: NextRequest) {
       const { data } = await supabase
         .from("veto_launches")
         .select(
-          "name,symbol,network,image_url,description,website,twitter,telegram,discord"
+          "name,symbol,network,image_url,metadata_uri,description,website,twitter,telegram,discord"
         )
         .eq("mint_address", mint)
         .maybeSingle();
@@ -101,8 +102,17 @@ export async function GET(req: NextRequest) {
           report.token.symbol = row.symbol || report.token.symbol;
         }
         if (!report.token.imageUrl) {
+          let dbImg = row.image_url || "";
+          if (!dbImg && row.metadata_uri) {
+            try {
+              const u = new URL(row.metadata_uri);
+              const e = u.searchParams.get("e");
+              const bg = u.searchParams.get("bg");
+              dbImg = u.searchParams.get("i") || (bg || e ? `${u.origin}/api/launch/icon?s=${encodeURIComponent(row.symbol || "VETO")}${e ? `&e=${encodeURIComponent(e)}` : ""}${bg ? `&bg=${encodeURIComponent(bg)}` : ""}` : "");
+            } catch {}
+          }
           report.token.imageUrl =
-            row.image_url ||
+            dbImg ||
             `${req.nextUrl.origin}/api/launch/icon?s=${encodeURIComponent(
               row.symbol || "VETO"
             )}&bg=6B5CE7`;
