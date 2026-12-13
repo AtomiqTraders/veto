@@ -34,7 +34,12 @@ All market, pool, holder, trade, Megafilter, and Wallet PnL data runs server-sid
 4. Run `npm run dev` and open `http://localhost:3000`
 
 ## Screenshots
-![Veto Overview](public/og-card.png)
+<p>
+  <img src="public/screenshots/landing-page.jpg" alt="Landing Page" width="200" />
+  <img src="public/screenshots/token-audit.jpg" alt="Token Audit" width="200" />
+  <img src="public/screenshots/launch.jpg" alt="Safe Launch" width="200" />
+  <img src="public/screenshots/veto-cert-vdev.png" alt="Verified Certificate" width="200" />
+</p>
 
 ## Attribution
 Data provided by [Coingecko API](https://www.coingecko.com/en/api?utm_source=veto&utm_medium=referral) and on-chain data provided by [GeckoTerminal](https://www.geckoterminal.com?utm_source=veto&utm_medium=referral).
