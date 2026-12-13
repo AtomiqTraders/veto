@@ -48,7 +48,15 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const name = (sp.get("n") || "Veto Token").slice(0, 32);
   const symbol = (sp.get("s") || "TOKEN").slice(0, 12);
-  const image = sp.get("i") || "";
+  const rawImage = (sp.get("i") || "").trim();
+  const bg = (sp.get("bg") || "6B5CE7").replace(/[^0-9a-fA-F]/g, "").slice(0, 6) || "6B5CE7";
+  const emoji = (sp.get("e") || "").trim().slice(0, 4);
+  const origin = req.nextUrl.origin || "https://veto-solana.vercel.app";
+  const image =
+    rawImage ||
+    `${origin}/api/launch/icon?s=${encodeURIComponent(symbol)}${
+      emoji ? `&e=${encodeURIComponent(emoji)}` : ""
+    }&bg=${bg}`;
   const mint = (sp.get("m") || sp.get("mint") || "").trim();
 
   const db = await fetchDbSocials(mint, symbol, name);

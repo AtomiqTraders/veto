@@ -557,7 +557,11 @@ export default function SafeLaunchStudio({
           network: launched.network,
           signature: launched.signature,
           metadataUri: launched.metadataUri ?? null,
-          imageUrl: prepJson.imageUrl ?? null,
+          imageUrl:
+            imageUrl.trim() ||
+            `${window.location.origin}/api/launch/icon?s=${encodeURIComponent(
+              launched.symbol
+            )}${emoji ? `&e=${encodeURIComponent(emoji)}` : ""}&bg=${bgHex}`,
         }),
       }).catch((e) => console.error("Failed to save launch:", e));
       onLaunchSuccess?.({
@@ -761,7 +765,11 @@ export default function SafeLaunchStudio({
                 supply: Number(result.supply || 0).toLocaleString(),
                 network: String(result.network || "mainnet-beta"),
                 sig: String(result.signature || ""),
-                ...(imageUrl ? { image: imageUrl } : {}),
+                image:
+                  imageUrl.trim() ||
+                  `${typeof window !== "undefined" ? window.location.origin : "https://veto-solana.vercel.app"}/api/launch/icon?s=${encodeURIComponent(
+                    String(result.symbol || "VETO")
+                  )}${emoji ? `&e=${encodeURIComponent(emoji)}` : ""}&bg=${bgHex}`,
               });
               const certUrl = `/api/launch/cert?${certParams.toString()}&v=veto`;
               return (

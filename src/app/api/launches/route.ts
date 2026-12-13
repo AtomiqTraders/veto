@@ -40,6 +40,24 @@ function sanitizeUrl(raw: unknown, maxLen = 200): string | null {
   return `https://${s}`;
 }
 
+function resolveLaunchImage(r: LaunchRow): string | null {
+  if (r.image_url) return r.image_url;
+  if (!r.metadata_uri) return null;
+  try {
+    const u = new URL(r.metadata_uri);
+    const embeddedImg = u.searchParams.get("i");
+    if (embeddedImg) return embeddedImg;
+    const bg = u.searchParams.get("bg");
+    const e = u.searchParams.get("e");
+    if (bg || e) {
+      return `${u.origin}/api/launch/icon?s=${encodeURIComponent(r.symbol)}${
+        e ? `&e=${encodeURIComponent(e)}` : ""
+      }${bg ? `&bg=${encodeURIComponent(bg)}` : ""}`;
+    }
+  } catch {}
+  return null;
+}
+
 function mapRow(r: LaunchRow, viewerDiscordId: string | null) {
   return {
     mintAddress: r.mint_address,
@@ -50,7 +68,7 @@ function mapRow(r: LaunchRow, viewerDiscordId: string | null) {
     signature: r.signature,
     creatorUsername: r.discord_username,
     creatorAvatar: r.discord_avatar,
-    imageUrl: r.image_url,
+    imageUrl: resolveLaunchImage(r),
     metadataUri: r.metadata_uri,
     description: r.description || null,
     website: r.website || null,
