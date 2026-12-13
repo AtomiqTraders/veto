@@ -40,17 +40,28 @@ export const metadata: Metadata = {
     apple: [{ url: "/api/icon/180", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
+    type: "website",
+    siteName: "Veto",
+    url: "https://veto-solana.vercel.app",
     title: "Veto — Know every Solana token before you swap",
     description:
       "3-second Solana mint authority audits, DEX liquidity depth, non-LP whale splits, and shareable Solana Blinks.",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630 }],
+    images: [
+      {
+        url: "/og-card.png",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "Veto — Solana Token Safety Audit & Safe Launch",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Veto — Know every Solana token before you swap",
     description:
       "3-second Solana mint authority audits, DEX liquidity depth, non-LP whale splits, and shareable Solana Blinks.",
-    images: ["/opengraph-image"],
+    images: ["/og-card.png"],
   },
 };
 
