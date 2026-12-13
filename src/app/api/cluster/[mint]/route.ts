@@ -41,6 +41,7 @@ function getRpcUrls(network: "mainnet" | "devnet"): string[] {
           process.env.HELIUS_RPC_URL,
           process.env.SOLANA_RPC_URL,
           process.env.NEXT_PUBLIC_SOLANA_RPC_URL,
+          "https://rpc.magicblock.app/mainnet",
           "https://solana-rpc.publicnode.com",
           "https://api.mainnet-beta.solana.com",
         ];
