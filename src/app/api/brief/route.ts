@@ -162,7 +162,7 @@ export async function GET(req: NextRequest) {
       `Veto Brief · $${symbol} (${stanceLabel})`,
       moveHeadline,
       ...bullets.map((b) => `- ${b.label}: ${b.text} [${b.source}]`),
-      `https://mintcheck-solana.vercel.app/check/${mint}`,
+      `https://veto-solana.vercel.app/check/${mint}`,
     ].join("\n");
 
     const payload: SwapBriefPayload = {

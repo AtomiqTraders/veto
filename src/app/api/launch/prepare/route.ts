@@ -302,7 +302,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const origin = req.nextUrl.origin || "https://mintcheck-solana.vercel.app";
+    const origin = req.nextUrl.origin || "https://veto-solana.vercel.app";
     const metadataUri = buildCompactMetadataUri(origin, {
       name,
       symbol,

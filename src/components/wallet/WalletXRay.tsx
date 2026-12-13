@@ -390,11 +390,11 @@ export default function WalletXRay({
   const currentHref =
     typeof window !== "undefined"
       ? window.location.href
-      : "https://mintcheck-solana.vercel.app/wallet";
+      : "https://veto-solana.vercel.app/wallet";
   const currentOrigin =
     typeof window !== "undefined"
       ? window.location.origin
-      : "https://mintcheck-solana.vercel.app";
+      : "https://veto-solana.vercel.app";
 
   return (
     <div className="min-h-screen bg-[#F5F2FF] text-[#141416]">

@@ -97,7 +97,7 @@ export default function MintCheckApp({
         }
       }
     } catch {
-      setError("Network error while contacting MintCheck API.");
+      setError("Network error while contacting Veto API.");
     } finally {
       setLoading(false);
     }
@@ -188,7 +188,7 @@ export default function MintCheckApp({
           </div>
           <div>
             <h1 className="text-lg font-bold tracking-tight text-white">
-              MintCheck
+              Veto
             </h1>
             <p className="text-xs text-slate-400">
               Pre-swap Solana safety in 3 seconds
@@ -420,7 +420,7 @@ export default function MintCheckApp({
               )}
 
               <a
-                href={`https://www.geckoterminal.com/solana/tokens/${report.mint}?utm_source=mintcheck&utm_medium=referral`}
+                href={`https://www.geckoterminal.com/solana/tokens/${report.mint}?utm_source=veto&utm_medium=referral`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 rounded-xl border border-slate-700/80 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-emerald-500/40"
@@ -660,7 +660,7 @@ export default function MintCheckApp({
         <p className="mb-1.5">
           Powered by{" "}
           <a
-            href="https://www.coingecko.com/en/api?utm_source=mintcheck&utm_medium=referral"
+            href="https://www.coingecko.com/en/api?utm_source=veto&utm_medium=referral"
             target="_blank"
             rel="noreferrer"
             className="font-semibold text-emerald-400 hover:underline"
@@ -669,7 +669,7 @@ export default function MintCheckApp({
           </a>{" "}
           · On-chain data provided by{" "}
           <a
-            href="https://www.geckoterminal.com?utm_source=mintcheck&utm_medium=referral"
+            href="https://www.geckoterminal.com?utm_source=veto&utm_medium=referral"
             target="_blank"
             rel="noreferrer"
             className="font-semibold text-cyan-400 hover:underline"

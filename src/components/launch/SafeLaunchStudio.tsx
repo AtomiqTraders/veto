@@ -791,7 +791,7 @@ export default function SafeLaunchStudio({
                     </button>
                     <a
                       href={`https://x.com/intent/tweet?text=${encodeURIComponent(
-                        `Just launched ${symbol.trim().toUpperCase()} (${name.trim()}) via Veto Safe Launch!\n\nMint Authority: Revoked\nFreeze Authority: Disabled\nImmutable Metadata\n\nLive audit: https://mintcheck-solana.vercel.app/check/${result?.mintAddress || ""}`
+                        `Just launched ${symbol.trim().toUpperCase()} (${name.trim()}) via Veto Safe Launch!\n\nMint Authority: Revoked\nFreeze Authority: Disabled\nImmutable Metadata\n\nLive audit: https://veto-solana.vercel.app/check/${result?.mintAddress || ""}`
                       )}`}
                       target="_blank"
                       rel="noreferrer"

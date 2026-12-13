@@ -17,7 +17,7 @@ export function EmbedBadgeModal({ open, onClose, mint, symbol, name }: Props) {
 
   if (!open) return null;
 
-  const baseUrl = "https://mintcheck-solana.vercel.app";
+  const baseUrl = "https://veto-solana.vercel.app";
   const auditUrl = `${baseUrl}/check/${mint}`;
   const badgeUrl = `${baseUrl}/api/badge/${mint}?theme=${theme}`;
 

@@ -186,7 +186,7 @@ export async function GET(
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "18px", color: "#52525B", fontWeight: 600 }}>
-          <span>mintcheck-solana.vercel.app</span>
+          <span>veto-solana.vercel.app</span>
           <span>Powered by Coingecko API · Solana RPC</span>
         </div>
       </div>

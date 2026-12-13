@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     title: "Veto",
     statusBarStyle: "default",
   },
-  metadataBase: new URL("https://mintcheck-solana.vercel.app"),
+  metadataBase: new URL("https://veto-solana.vercel.app"),
   title: "Veto — Pre-Swap Solana Token Safety & Blinks",
   description:
     "Check mint authorities, DEX liquidity, and whale concentration on any Solana token in seconds. Powered by CoinGecko Onchain API and Solana RPC.",

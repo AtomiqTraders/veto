@@ -31,7 +31,7 @@ export async function notifyNewLaunch(payload: LaunchAlertPayload): Promise<void
 
   const isDevnet = payload.network === "devnet";
   const netLabel = isDevnet ? "DEVNET" : "MAINNET";
-  const baseUrl = "https://mintcheck-solana.vercel.app";
+  const baseUrl = "https://veto-solana.vercel.app";
   const auditUrl = `${baseUrl}/check/${payload.mintAddress}${isDevnet ? "?network=devnet" : ""}`;
   const solscanUrl = `https://solscan.io/token/${payload.mintAddress}${isDevnet ? "?cluster=devnet" : ""}`;
   const supplyStr = payload.supply ? Number(payload.supply).toLocaleString("en-US") : "Fixed";

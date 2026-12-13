@@ -307,7 +307,7 @@ export async function GET(req: NextRequest) {
             color: "rgba(255,255,255,0.55)",
           }}
         >
-          <div>mintcheck-solana.vercel.app/launch</div>
+          <div>veto-solana.vercel.app/launch</div>
           <div style={{ color: "#AB9FF2", fontWeight: 700 }}>
             {`Verify live at /check/${mint ? shortAddr(mint, 6, 6) : "mint"}`}
           </div>

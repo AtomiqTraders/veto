@@ -10,7 +10,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { mint } = await params;
   const cleanMint = decodeURIComponent(mint || "").trim();
-  const baseUrl = "https://mintcheck-solana.vercel.app";
+  const baseUrl = "https://veto-solana.vercel.app";
 
   let name = "Solana Token";
   let symbol = cleanMint.slice(0, 4).toUpperCase() || "SOL";

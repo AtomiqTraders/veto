@@ -509,7 +509,7 @@ export default function CoinsTracker() {
                         </button>
                         <a
                           href={`https://x.com/intent/tweet?text=${encodeURIComponent(
-                            `Just launched ${coin.symbol} (${coin.name}) via Veto Safe Launch!\n\nMint Authority: Revoked\nFreeze Authority: Disabled\nImmutable Metadata\n\nLive audit: https://mintcheck-solana.vercel.app/check/${coin.mintAddress}`
+                            `Just launched ${coin.symbol} (${coin.name}) via Veto Safe Launch!\n\nMint Authority: Revoked\nFreeze Authority: Disabled\nImmutable Metadata\n\nLive audit: https://veto-solana.vercel.app/check/${coin.mintAddress}`
                           )}`}
                           target="_blank"
                           rel="noreferrer"

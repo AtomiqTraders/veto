@@ -261,7 +261,7 @@ export async function GET(req: NextRequest) {
             color: "rgba(255,255,255,0.55)",
           }}
         >
-          <div>mintcheck-solana.vercel.app</div>
+          <div>veto-solana.vercel.app</div>
           <div style={{ color: "#AB9FF2", fontWeight: 700 }}>
             Inspect full holder, LP &amp; authority audit live
           </div>

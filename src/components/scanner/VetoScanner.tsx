@@ -164,7 +164,7 @@ export default function VetoScanner({ initialMint }: { initialMint?: string }) {
     const receipt = [
       `Veto Receipt · $${report.token.symbol} (${report.verdict} · ${report.score}/100)`,
       `Liq: ${liqStr} · Top Non-LP Whale: ${whaleStr}`,
-      `https://mintcheck-solana.vercel.app/check/${report.mint}`,
+      `https://veto-solana.vercel.app/check/${report.mint}`,
     ].join("\n");
     try {
       await navigator.clipboard.writeText(receipt);

@@ -174,7 +174,7 @@ export default function BlinkPreviewClient({ mint }: { mint: string }) {
 
               <div className="p-6 pt-2">
                 <p className="font-mono text-[11px] text-[#AB9FF2]">
-                  {origin.replace(/^https?:\/\//, "") || "mintcheck-solana.vercel.app"}
+                  {origin.replace(/^https?:\/\//, "") || "veto-solana.vercel.app"}
                 </p>
                 <h1 className="mt-1 text-lg font-extrabold tracking-tight text-white">
                   {payload.title}
