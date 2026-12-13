@@ -149,7 +149,7 @@ function HolderClusterCardInner({ mint }: { mint: string }) {
                   Top {data.checkedHolders || 10} Holders
                 </div>
                 <div className="mt-1 text-base font-black text-[#141416]">
-                  {data.top10Pct}%
+                  {data.checkedHolders > 0 ? `${data.top10Pct}%` : "N/A"}
                 </div>
               </div>
             </div>
@@ -159,7 +159,7 @@ function HolderClusterCardInner({ mint }: { mint: string }) {
               {data.clusters.length === 0 ? (
                 <div className="flex items-center gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-xs font-bold text-emerald-900">
                   <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
-                  No shared funding clusters detected among top holder wallets.
+                  {data.checkedHolders > 0 ? "No shared funding clusters detected among top holder wallets." : "Holder cluster check unavailable until RPC responds."}
                 </div>
               ) : (
                 <div className="space-y-2">

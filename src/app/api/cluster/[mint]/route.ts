@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 interface RpcResponse<T> {
   result?: T;
-  error?: { message?: string };
+  error?: { message?: string; code?: number };
 }
 
 export interface ClusterWallet {
@@ -29,59 +29,91 @@ export interface ClusterAuditResult {
   summary: string;
 }
 
-function getRpcUrl(network: "mainnet" | "devnet") {
-  if (network === "devnet") {
-    return (
-      process.env.SOLANA_DEVNET_RPC_URL ||
-      process.env.NEXT_PUBLIC_SOLANA_DEVNET_RPC_URL ||
-      "https://api.devnet.solana.com"
-    );
-  }
-  return (
-    process.env.HELIUS_RPC_URL ||
-    process.env.SOLANA_RPC_URL ||
-    process.env.NEXT_PUBLIC_SOLANA_RPC_URL ||
-    "https://api.mainnet-beta.solana.com"
-  );
+function getRpcUrls(network: "mainnet" | "devnet"): string[] {
+  const candidates =
+    network === "devnet"
+      ? [
+          process.env.SOLANA_DEVNET_RPC_URL,
+          process.env.NEXT_PUBLIC_SOLANA_DEVNET_RPC_URL,
+          "https://api.devnet.solana.com",
+        ]
+      : [
+          process.env.HELIUS_RPC_URL,
+          process.env.SOLANA_RPC_URL,
+          process.env.NEXT_PUBLIC_SOLANA_RPC_URL,
+          "https://solana-rpc.publicnode.com",
+          "https://api.mainnet-beta.solana.com",
+        ];
+
+  return [...new Set(candidates.filter((u): u is string => Boolean(u && u.trim())))];
 }
 
 async function rpcCall<T>(
-  rpcUrl: string,
+  urls: string[],
   method: string,
   params: unknown[],
-  timeoutMs = 4500
+  timeoutMs = 7000
 ): Promise<T | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(rpcUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as RpcResponse<T>;
-    return data.result ?? null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+  for (const url of urls) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        signal: controller.signal,
+        cache: "no-store",
+      });
+
+      if (!res.ok) continue;
+      const json = (await res.json()) as RpcResponse<T>;
+      if (json.error || json.result === undefined) continue;
+      return json.result;
+    } catch {
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  return null;
 }
 
-function extractFeePayer(tx: {
-  transaction?: {
-    message?: {
-      accountKeys?: Array<string | { pubkey?: string; signer?: boolean }>;
+async function getFirstFunder(
+  urls: string[],
+  wallet: string
+): Promise<string | null> {
+  const sigs = await rpcCall<Array<{ signature: string }>>(
+    urls,
+    "getSignaturesForAddress",
+    [wallet, { limit: 25 }],
+    5000
+  );
+  if (!sigs || sigs.length === 0) return null;
+
+  const oldestSig = sigs[sigs.length - 1]?.signature;
+  if (!oldestSig) return null;
+
+  const tx = await rpcCall<{
+    transaction?: {
+      message?: {
+        accountKeys?: Array<string | { pubkey: string; signer?: boolean }>;
+      };
     };
-  };
-} | null): string | null {
+  }>(
+    urls,
+    "getTransaction",
+    [oldestSig, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }],
+    5000
+  );
+
   const keys = tx?.transaction?.message?.accountKeys;
-  if (!Array.isArray(keys) || keys.length === 0) return null;
-  const first = keys[0];
-  if (typeof first === "string") return first;
-  return first?.pubkey || null;
+  if (!keys || keys.length === 0) return null;
+
+  const firstKey = keys[0];
+  const feePayer = typeof firstKey === "string" ? firstKey : firstKey?.pubkey;
+  if (!feePayer || feePayer === wallet) return null;
+  return feePayer;
 }
 
 export async function GET(
@@ -89,40 +121,43 @@ export async function GET(
   context: { params: Promise<{ mint: string }> }
 ) {
   const { mint } = await context.params;
-  const cleanMint = decodeURIComponent(mint || "").trim();
+  const networkParam = req.nextUrl.searchParams.get("network");
   const network: "mainnet" | "devnet" =
-    req.nextUrl.searchParams.get("network") === "devnet" ? "devnet" : "mainnet";
+    networkParam === "devnet" ? "devnet" : "mainnet";
 
-  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(cleanMint)) {
+  if (!mint || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) {
     return NextResponse.json({ error: "Invalid mint address" }, { status: 400 });
   }
 
-  const rpcUrl = getRpcUrl(network);
+  const rpcUrls = getRpcUrls(network);
 
-  // 1. Fetch total supply & top token accounts in parallel
+  // 1. Fetch total supply & top 20 token accounts in parallel
   const [supplyRes, largestRes] = await Promise.all([
-    rpcCall<{ value?: { uiAmount?: number | null; uiAmountString?: string } }>(
-      rpcUrl,
+    rpcCall<{ value?: { uiAmount?: number | null; amount?: string; decimals?: number } }>(
+      rpcUrls,
       "getTokenSupply",
-      [cleanMint]
+      [mint]
     ),
     rpcCall<{
       value?: Array<{
         address: string;
-        uiAmount?: number | null;
-        uiAmountString?: string;
+        uiAmount: number | null;
+        amount: string;
       }>;
-    }>(rpcUrl, "getTokenLargestAccounts", [cleanMint]),
+    }>(rpcUrls, "getTokenLargestAccounts", [mint]),
   ]);
 
-  const totalSupply = Number(
-    supplyRes?.value?.uiAmount ?? supplyRes?.value?.uiAmountString ?? 0
-  );
-  const largest = (largestRes?.value || []).slice(0, 10);
+  const totalSupply =
+    supplyRes?.value?.uiAmount ??
+    (supplyRes?.value?.amount && supplyRes?.value?.decimals !== undefined
+      ? Number(supplyRes.value.amount) / 10 ** supplyRes.value.decimals
+      : 0);
 
-  if (!totalSupply || largest.length === 0) {
-    const empty: ClusterAuditResult = {
-      mint: cleanMint,
+  const largestAccounts = largestRes?.value ?? [];
+
+  if (!totalSupply || largestAccounts.length === 0) {
+    const fallback: ClusterAuditResult = {
+      mint,
       network,
       devWallet: null,
       devHoldingPct: null,
@@ -132,210 +167,115 @@ export async function GET(
       riskLevel: "WATCH",
       summary: "Could not read holder accounts from RPC right now. Try re-scanning.",
     };
-    return NextResponse.json(empty);
+    return NextResponse.json(fallback, { status: 200 });
   }
 
-  // 2. Resolve actual owner wallets for the top 10 token accounts
-  const multiRes = await rpcCall<{
+  // 2. Resolve owners for top 10 token accounts in ONE batched getMultipleAccounts call
+  const top10Accounts = largestAccounts.slice(0, 10);
+  const accountInfos = await rpcCall<{
     value?: Array<{
       data?: {
         parsed?: {
           info?: {
             owner?: string;
+            tokenAmount?: { uiAmount?: number | null };
           };
         };
       };
     } | null>;
-  }>(rpcUrl, "getMultipleAccounts", [
-    largest.map((a) => a.address),
+  }>(rpcUrls, "getMultipleAccounts", [
+    top10Accounts.map((a) => a.address),
     { encoding: "jsonParsed" },
   ]);
 
-  const ownerPctMap = new Map<string, number>();
-  largest.forEach((acc, i) => {
-    const amt = Number(acc.uiAmount ?? acc.uiAmountString ?? 0);
+  const ownerMap = new Map<string, number>();
+  const infos = accountInfos?.value ?? [];
+
+  top10Accounts.forEach((acc, idx) => {
+    const owner = infos[idx]?.data?.parsed?.info?.owner || acc.address;
+    const amt =
+      acc.uiAmount ??
+      infos[idx]?.data?.parsed?.info?.tokenAmount?.uiAmount ??
+      0;
     const pct = totalSupply > 0 ? (amt / totalSupply) * 100 : 0;
-    const owner = multiRes?.value?.[i]?.data?.parsed?.info?.owner || acc.address;
-    ownerPctMap.set(owner, (ownerPctMap.get(owner) || 0) + pct);
+    ownerMap.set(owner, (ownerMap.get(owner) ?? 0) + pct);
   });
 
-  const holders: ClusterWallet[] = Array.from(ownerPctMap.entries())
+  const holders = [...ownerMap.entries()]
     .map(([owner, pct]) => ({ owner, pct: Number(pct.toFixed(2)) }))
     .sort((a, b) => b.pct - a.pct);
 
   const top10Pct = Number(
-    Math.min(
-      100,
-      holders.reduce((sum, h) => sum + h.pct, 0)
-    ).toFixed(2)
+    holders.reduce((sum, h) => sum + h.pct, 0).toFixed(2)
   );
 
-  // 3. Identify deployer / dev wallet (Supabase veto_launches first, then earliest RPC tx)
-  let devWallet: string | null = null;
-  const sbUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const sbKey =
-    process.env.SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // 3. Identify deployer (oldest tx fee payer on the mint)
+  const devWallet = await getFirstFunder(rpcUrls, mint);
+  const devMatch = devWallet
+    ? holders.find((h) => h.owner === devWallet)
+    : undefined;
+  const devHoldingPct = devWallet ? (devMatch ? devMatch.pct : 0) : null;
 
-  if (sbUrl && sbKey) {
-    try {
-      const r = await fetch(
-        `${sbUrl.replace(/\/$/, "")}/rest/v1/veto_launches?select=*&mint_address=eq.${encodeURIComponent(cleanMint)}&limit=1`,
-        {
-          headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
-          next: { revalidate: 120 },
-        }
-      );
-      if (r.ok) {
-        const rows = (await r.json()) as Array<Record<string, unknown>>;
-        const row = rows?.[0];
-        if (row) {
-          const candidate =
-            row.creator_wallet || row.deployer_wallet || row.wallet_address;
-          if (typeof candidate === "string" && candidate.length >= 32) {
-            devWallet = candidate;
-          }
-        }
-      }
-    } catch {
-      // fall through to RPC
-    }
-  }
-
-  if (!devWallet) {
-    const mintSigs = await rpcCall<Array<{ signature: string }>>(
-      rpcUrl,
-      "getSignaturesForAddress",
-      [cleanMint, { limit: 25 }]
-    );
-    const oldestSig = mintSigs?.[mintSigs.length - 1]?.signature;
-    if (oldestSig) {
-      const tx = await rpcCall<{
-        transaction?: {
-          message?: {
-            accountKeys?: Array<string | { pubkey?: string }>;
-          };
-        };
-      }>(rpcUrl, "getTransaction", [
-        oldestSig,
-        { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 },
-      ]);
-      devWallet = extractFeePayer(tx);
-    }
-  }
-
-  // 4. Calculate exact Dev Wallet holding %
-  let devHoldingPct: number | null = null;
-  if (devWallet) {
-    if (ownerPctMap.has(devWallet)) {
-      devHoldingPct = Number((ownerPctMap.get(devWallet) || 0).toFixed(2));
-    } else {
-      const devAccts = await rpcCall<{
-        value?: Array<{
-          account?: {
-            data?: {
-              parsed?: {
-                info?: {
-                  tokenAmount?: { uiAmount?: number | null };
-                };
-              };
-            };
-          };
-        }>;
-      }>(rpcUrl, "getTokenAccountsByOwner", [
-        devWallet,
-        { mint: cleanMint },
-        { encoding: "jsonParsed" },
-      ]);
-      const devAmt = (devAccts?.value || []).reduce(
-        (sum, item) =>
-          sum +
-          Number(item.account?.data?.parsed?.info?.tokenAmount?.uiAmount || 0),
-        0
-      );
-      devHoldingPct = Number(((devAmt / totalSupply) * 100).toFixed(2));
-    }
-  }
-
-  // 5. Trace funding sources for up to 7 top holder wallets to spot shared funders / bundles
-  const toTrace = holders.filter((h) => h.owner !== devWallet).slice(0, 7);
-  const funderGroups = new Map<string, ClusterWallet[]>();
-
-  await Promise.all(
-    toTrace.map(async (holder) => {
-      const sigs = await rpcCall<Array<{ signature: string }>>(
-        rpcUrl,
-        "getSignaturesForAddress",
-        [holder.owner, { limit: 10 }],
-        3500
-      );
-      const oldest = sigs?.[sigs.length - 1]?.signature;
-      if (!oldest) return;
-      const tx = await rpcCall<{
-        transaction?: {
-          message?: {
-            accountKeys?: Array<string | { pubkey?: string }>;
-          };
-        };
-      }>(
-        rpcUrl,
-        "getTransaction",
-        [oldest, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }],
-        3500
-      );
-      const funder = extractFeePayer(tx);
-      if (!funder || funder === holder.owner) return;
-      const list = funderGroups.get(funder) || [];
-      list.push(holder);
-      funderGroups.set(funder, list);
-    })
-  );
-
-  const clusters: FundingCluster[] = Array.from(funderGroups.entries())
-    .filter(([funder, wallets]) => wallets.length >= 2 || (devWallet && funder === devWallet))
-    .map(([funder, wallets]) => ({
-      funder,
-      isDev: Boolean(devWallet && funder === devWallet),
-      wallets,
-      combinedPct: Number(
-        wallets.reduce((sum, w) => sum + w.pct, 0).toFixed(2)
-      ),
+  // 4. Trace funding source for top 6 holders (kept small to stay fast & avoid 429s)
+  const sample = holders.slice(0, 6);
+  const funders = await Promise.all(
+    sample.map(async (h) => ({
+      wallet: h,
+      funder: await getFirstFunder(rpcUrls, h.owner),
     }))
-    .sort((a, b) => b.combinedPct - a.combinedPct);
+  );
 
-  const hasDevCluster = clusters.some((c) => c.isDev && c.combinedPct >= 5);
-  const maxClusterPct = clusters[0]?.combinedPct || 0;
+  const funderGroups = new Map<string, ClusterWallet[]>();
+  for (const { wallet, funder } of funders) {
+    if (!funder) continue;
+    const list = funderGroups.get(funder) ?? [];
+    list.push(wallet);
+    funderGroups.set(funder, list);
+  }
 
+  const clusters: FundingCluster[] = [];
+  for (const [funder, wallets] of funderGroups.entries()) {
+    if (wallets.length >= 2 || (devWallet && funder === devWallet)) {
+      const combinedPct = Number(
+        wallets.reduce((sum, w) => sum + w.pct, 0).toFixed(2)
+      );
+      clusters.push({
+        funder,
+        isDev: Boolean(devWallet && funder === devWallet),
+        wallets,
+        combinedPct,
+      });
+    }
+  }
+
+  clusters.sort((a, b) => b.combinedPct - a.combinedPct);
+
+  const maxClusterPct = clusters[0]?.combinedPct ?? 0;
   let riskLevel: "CLEAN" | "WATCH" | "BUNDLED" = "CLEAN";
   let summary =
-    "No shared funding clusters detected among top holders and dev supply looks contained.";
+    "No shared funding clusters detected among the top holder wallets.";
 
   if (
-    (devHoldingPct !== null && devHoldingPct >= 20) ||
-    hasDevCluster ||
-    maxClusterPct >= 15
+    maxClusterPct >= 15 ||
+    (devHoldingPct !== null && devHoldingPct >= 15) ||
+    clusters.some((c) => c.isDev && c.combinedPct >= 10)
   ) {
     riskLevel = "BUNDLED";
-    summary = hasDevCluster
-      ? "Deployer wallet funded one or more top holder wallets—high insider/bundle risk."
-      : devHoldingPct !== null && devHoldingPct >= 20
-        ? `Deployer still holds ${devHoldingPct}% of total supply.`
-        : `Multiple top holders share a common funder controlling ${maxClusterPct}% of supply.`;
+    summary = `Detected ${clusters.length} linked funding cluster${clusters.length === 1 ? "" : "s"} controlling up to ${maxClusterPct}% of supply.`;
   } else if (
-    (devHoldingPct !== null && devHoldingPct >= 8) ||
     clusters.length > 0 ||
+    (devHoldingPct !== null && devHoldingPct >= 5) ||
     top10Pct >= 50
   ) {
     riskLevel = "WATCH";
     summary =
       clusters.length > 0
-        ? `Detected ${clusters.length} shared funding cluster${clusters.length > 1 ? "s" : ""} among top holders.`
-        : `Top 10 wallets hold ${top10Pct}% of supply—monitor distribution closely.`;
+        ? `Found ${clusters.length} shared funding source${clusters.length === 1 ? "" : "s"} among top holders (${maxClusterPct}% combined).`
+        : `Top 10 wallets hold ${top10Pct}% of supply—monitor concentration.`;
   }
 
-  const payload: ClusterAuditResult = {
-    mint: cleanMint,
+  const result: ClusterAuditResult = {
+    mint,
     network,
     devWallet,
     devHoldingPct,
@@ -346,9 +286,8 @@ export async function GET(
     summary,
   };
 
-  return NextResponse.json(payload, {
-    headers: {
-      "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
-    },
+  return NextResponse.json(result, {
+    status: 200,
+    headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" },
   });
 }
