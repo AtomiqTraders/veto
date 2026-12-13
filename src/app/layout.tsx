@@ -43,14 +43,14 @@ export const metadata: Metadata = {
     title: "Veto — Know every Solana token before you swap",
     description:
       "3-second Solana mint authority audits, DEX liquidity depth, non-LP whale splits, and shareable Solana Blinks.",
-    images: [{ url: "/api/og/home", width: 1200, height: 630 }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Veto — Know every Solana token before you swap",
     description:
       "3-second Solana mint authority audits, DEX liquidity depth, non-LP whale splits, and shareable Solana Blinks.",
-    images: ["/api/og/home"],
+    images: ["/opengraph-image"],
   },
 };
 
