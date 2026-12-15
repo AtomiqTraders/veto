@@ -49,35 +49,90 @@ function getRpcUrls(network: "mainnet" | "devnet"): string[] {
   return [...new Set(candidates.filter((u): u is string => Boolean(u && u.trim())))];
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function rpcCall<T>(
   urls: string[],
   method: string,
   params: unknown[],
-  timeoutMs = 7000
+  timeoutMs = 9000
 ): Promise<T | null> {
-  for (const url of urls) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-        signal: controller.signal,
-        cache: "no-store",
-      });
+  for (let i = 0; i < urls.length; i++) {
+    const url = urls[i];
+    const maxAttempts = i === 0 ? 2 : 1; // retry primary RPC once on 429 burst
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+          signal: controller.signal,
+          cache: "no-store",
+        });
 
-      if (!res.ok) continue;
-      const json = (await res.json()) as RpcResponse<T>;
-      if (json.error || json.result === undefined) continue;
-      return json.result;
-    } catch {
-      continue;
-    } finally {
-      clearTimeout(timer);
+        if (res.status === 429 && attempt + 1 < maxAttempts) {
+          await sleep(850 + Math.floor(Math.random() * 250));
+          continue;
+        }
+        if (!res.ok) break;
+
+        const json = (await res.json()) as RpcResponse<T>;
+        if (json.error || json.result === undefined) break;
+        return json.result;
+      } catch {
+        break;
+      } finally {
+        clearTimeout(timer);
+      }
     }
   }
   return null;
+}
+
+async function fetchCgTopHolders(mint: string): Promise<ClusterWallet[]> {
+  const apiKey = process.env.COINGECKO_API_KEY?.trim() || "";
+  const path = `/onchain/networks/solana/tokens/${encodeURIComponent(mint)}/top_holders?holders=20`;
+  const targets: Array<{ url: string; headers: Record<string, string> }> = apiKey
+    ? [
+        {
+          url: `https://pro-api.coingecko.com/api/v3${path}`,
+          headers: { "x-cg-pro-api-key": apiKey, Accept: "application/json" },
+        },
+        {
+          url: `https://api.coingecko.com/api/v3${path}`,
+          headers: { "x-cg-demo-api-key": apiKey, Accept: "application/json" },
+        },
+      ]
+    : [{ url: `https://api.coingecko.com/api/v3${path}`, headers: { Accept: "application/json" } }];
+
+  for (const t of targets) {
+    try {
+      const res = await fetch(t.url, { headers: t.headers, cache: "no-store" });
+      if (!res.ok) continue;
+      const json = (await res.json()) as {
+        data?: {
+          attributes?: {
+            holders?: Array<{ address?: string; percentage?: string | number }>;
+          };
+        };
+      };
+      const raw = json?.data?.attributes?.holders;
+      if (!Array.isArray(raw) || raw.length === 0) continue;
+      return raw
+        .slice(0, 10)
+        .filter((h) => typeof h.address === "string" && h.address.length > 0)
+        .map((h) => ({
+          owner: String(h.address),
+          pct: Number((Number(h.percentage) || 0).toFixed(2)),
+        }))
+        .sort((a, b) => b.pct - a.pct);
+    } catch {
+      continue;
+    }
+  }
+  return [];
 }
 
 async function getFirstFunder(
@@ -145,7 +200,7 @@ export async function GET(
         uiAmount: number | null;
         amount: string;
       }>;
-    }>(rpcUrls, "getTokenLargestAccounts", [mint]),
+    }>(rpcUrls, "getTokenLargestAccounts", [mint], 10000),
   ]);
 
   const totalSupply =
@@ -155,8 +210,49 @@ export async function GET(
       : 0);
 
   const largestAccounts = largestRes?.value ?? [];
+  let holders: ClusterWallet[] = [];
 
-  if (!totalSupply || largestAccounts.length === 0) {
+  if (totalSupply > 0 && largestAccounts.length > 0) {
+    // 2. Resolve owners for top 10 token accounts in ONE batched getMultipleAccounts call
+    const top10Accounts = largestAccounts.slice(0, 10);
+    const accountInfos = await rpcCall<{
+      value?: Array<{
+        data?: {
+          parsed?: {
+            info?: {
+              owner?: string;
+              tokenAmount?: { uiAmount?: number | null };
+            };
+          };
+        };
+      } | null>;
+    }>(rpcUrls, "getMultipleAccounts", [
+      top10Accounts.map((a) => a.address),
+      { encoding: "jsonParsed" },
+    ]);
+
+    const ownerMap = new Map<string, number>();
+    const infos = accountInfos?.value ?? [];
+
+    top10Accounts.forEach((acc, idx) => {
+      const owner = infos[idx]?.data?.parsed?.info?.owner || acc.address;
+      const amt =
+        acc.uiAmount ??
+        infos[idx]?.data?.parsed?.info?.tokenAmount?.uiAmount ??
+        0;
+      const pct = totalSupply > 0 ? (amt / totalSupply) * 100 : 0;
+      ownerMap.set(owner, (ownerMap.get(owner) ?? 0) + pct);
+    });
+
+    holders = [...ownerMap.entries()]
+      .map(([owner, pct]) => ({ owner, pct: Number(pct.toFixed(2)) }))
+      .sort((a, b) => b.pct - a.pct);
+  } else if (network === "mainnet") {
+    // Fallback to CoinGecko Analyst /top_holders if RPC is throttled on large mints
+    holders = await fetchCgTopHolders(mint);
+  }
+
+  if (holders.length === 0) {
     const fallback: ClusterAuditResult = {
       mint,
       network,
@@ -171,60 +267,30 @@ export async function GET(
     return NextResponse.json(fallback, { status: 200 });
   }
 
-  // 2. Resolve owners for top 10 token accounts in ONE batched getMultipleAccounts call
-  const top10Accounts = largestAccounts.slice(0, 10);
-  const accountInfos = await rpcCall<{
-    value?: Array<{
-      data?: {
-        parsed?: {
-          info?: {
-            owner?: string;
-            tokenAmount?: { uiAmount?: number | null };
-          };
-        };
-      };
-    } | null>;
-  }>(rpcUrls, "getMultipleAccounts", [
-    top10Accounts.map((a) => a.address),
-    { encoding: "jsonParsed" },
-  ]);
-
-  const ownerMap = new Map<string, number>();
-  const infos = accountInfos?.value ?? [];
-
-  top10Accounts.forEach((acc, idx) => {
-    const owner = infos[idx]?.data?.parsed?.info?.owner || acc.address;
-    const amt =
-      acc.uiAmount ??
-      infos[idx]?.data?.parsed?.info?.tokenAmount?.uiAmount ??
-      0;
-    const pct = totalSupply > 0 ? (amt / totalSupply) * 100 : 0;
-    ownerMap.set(owner, (ownerMap.get(owner) ?? 0) + pct);
-  });
-
-  const holders = [...ownerMap.entries()]
-    .map(([owner, pct]) => ({ owner, pct: Number(pct.toFixed(2)) }))
-    .sort((a, b) => b.pct - a.pct);
-
   const top10Pct = Number(
     holders.reduce((sum, h) => sum + h.pct, 0).toFixed(2)
   );
 
-  // 3. Identify deployer (oldest tx fee payer on the mint)
+  // 3. Identify deployer (fee payer on mint tx)
   const devWallet = await getFirstFunder(rpcUrls, mint);
   const devMatch = devWallet
     ? holders.find((h) => h.owner === devWallet)
     : undefined;
   const devHoldingPct = devWallet ? (devMatch ? devMatch.pct : 0) : null;
 
-  // 4. Trace funding source for top 6 holders (kept small to stay fast & avoid 429s)
+  // 4. Trace funding source for top 6 holders in pairs of 2 to avoid bursting free-tier RPS
   const sample = holders.slice(0, 6);
-  const funders = await Promise.all(
-    sample.map(async (h) => ({
-      wallet: h,
-      funder: await getFirstFunder(rpcUrls, h.owner),
-    }))
-  );
+  const funders: Array<{ wallet: ClusterWallet; funder: string | null }> = [];
+  for (let i = 0; i < sample.length; i += 2) {
+    const batch = sample.slice(i, i + 2);
+    const res = await Promise.all(
+      batch.map(async (h) => ({
+        wallet: h,
+        funder: await getFirstFunder(rpcUrls, h.owner),
+      }))
+    );
+    funders.push(...res);
+  }
 
   const funderGroups = new Map<string, ClusterWallet[]>();
   for (const { wallet, funder } of funders) {
@@ -289,6 +355,6 @@ export async function GET(
 
   return NextResponse.json(result, {
     status: 200,
-    headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" },
+    headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" },
   });
 }
