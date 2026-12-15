@@ -168,9 +168,7 @@ export default function AuditTabs({ report }: { report: MintCheckReport }) {
                       #{h.rank}
                     </span>
                     <a
-                      href={`https://solscan.io/account/${h.address}`}
-                      target="_blank"
-                      rel="noreferrer"
+                      href={`/wallet?address=${encodeURIComponent(h.address)}`}
                       className="inline-flex items-center gap-1 font-mono font-semibold text-[#141416] hover:text-[#6B5CE7]"
                     >
                       {shortAddr(h.address)}

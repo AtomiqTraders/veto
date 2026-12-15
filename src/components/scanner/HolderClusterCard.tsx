@@ -120,8 +120,8 @@ function HolderClusterCardInner({ mint }: { mint: string }) {
                 </div>
                 {data.devWallet ? (
                   <a
-                    href={`https://solscan.io/account/${data.devWallet}${solscanQuery}`}
-                    target="_blank"
+                    href={data.network === "devnet" ? `https://solscan.io/account/${data.devWallet}${solscanQuery}` : `/wallet?address=${encodeURIComponent(data.devWallet)}`}
+                    target={data.network === "devnet" ? "_blank" : undefined}
                     rel="noreferrer"
                     className="mt-1 inline-flex items-center gap-1 font-mono text-xs font-bold text-[#6B5CE7] hover:underline"
                   >
@@ -177,8 +177,8 @@ function HolderClusterCardInner({ mint }: { mint: string }) {
                             Funder:
                           </span>
                           <a
-                            href={`https://solscan.io/account/${cluster.funder}${solscanQuery}`}
-                            target="_blank"
+                            href={data.network === "devnet" ? `https://solscan.io/account/${cluster.funder}${solscanQuery}` : `/wallet?address=${encodeURIComponent(cluster.funder)}`}
+                            target={data.network === "devnet" ? "_blank" : undefined}
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 font-mono font-bold text-[#6B5CE7] hover:underline"
                           >
@@ -201,8 +201,8 @@ function HolderClusterCardInner({ mint }: { mint: string }) {
                         {cluster.wallets.map((w) => (
                           <a
                             key={w.owner}
-                            href={`https://solscan.io/account/${w.owner}${solscanQuery}`}
-                            target="_blank"
+                            href={data.network === "devnet" ? `https://solscan.io/account/${w.owner}${solscanQuery}` : `/wallet?address=${encodeURIComponent(w.owner)}`}
+                            target={data.network === "devnet" ? "_blank" : undefined}
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 rounded-full border border-black/10 bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#141416] hover:border-[#6B5CE7]"
                           >
